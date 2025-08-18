@@ -1,0 +1,32 @@
+{
+  "name": "vxe-table-demo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "一个基于 Vue 3 + VXE Table 的功能丰富的可编辑表格演示项目",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "echo 'No linting configured'"
+  },
+  "keywords": [
+    "vue3",
+    "vxe-table",
+    "editable-table",
+    "excel-like",
+    "sortable",
+    "drag-drop"
+  ],
+  "dependencies": {
+    "sortablejs": "^1.15.6",
+    "vue": "^3.5.18",
+    "vue-router": "^4.5.1",
+    "vxe-table": "^4.15.8",
+    "xe-utils": "^3.7.8"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.1",
+    "vite": "^7.1.2"
+  }
+}
