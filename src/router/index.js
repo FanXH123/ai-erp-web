@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import ErpHome from '../views/ErpHome.vue'
 import Login from '../views/Login.vue'
+import BlankPage from '../views/BlankPage.vue'
 
 const routes = [
   {
@@ -12,6 +13,12 @@ const routes = [
     name: 'Login',
     component: Login,
     meta: { title: '用户登录', requiresGuest: true }
+  },
+  {
+    path: '/blank',
+    name: 'BlankPage',
+    component: BlankPage,
+    meta: { title: '空白页面' }
   },
   {
     path: '/erp',

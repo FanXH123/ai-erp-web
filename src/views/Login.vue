@@ -137,6 +137,19 @@
             <span v-else>登录中...</span>
           </button>
 
+          <!-- 跳转到空白页面的按钮 -->
+          <button
+            type="button"
+            class="blank-page-button"
+            @click="goToBlankPage"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <path d="M14 2H6C4.89543 2 4 2.89543 4 4V20C4 21.1046 4.89543 22 6 22H18C19.1046 22 20 21.1046 20 20V8L14 2Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <polyline points="14,2 14,8 20,8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            访问空白页面
+          </button>
+
           <!-- 错误提示 -->
           <div v-if="loginError" class="error-alert">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
@@ -279,6 +292,11 @@ const handleLogin = async () => {
   } finally {
     loading.value = false
   }
+}
+
+// 跳转到空白页面
+const goToBlankPage = () => {
+  router.push('/blank')
 }
 
 // 页面加载时恢复记住的登录信息
@@ -518,6 +536,36 @@ loadRememberedLogin()
   opacity: 0.7;
   cursor: not-allowed;
   transform: none;
+}
+
+/* 空白页面按钮样式 */
+.blank-page-button {
+  width: 100%;
+  padding: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #6c757d;
+  background: transparent;
+  border: 2px solid #e9ecef;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.blank-page-button:hover {
+  color: #495057;
+  border-color: #ced4da;
+  background-color: #f8f9fa;
+  transform: translateY(-1px);
+}
+
+.blank-page-button:active {
+  transform: translateY(0);
 }
 
 .loading-spinner {
