@@ -121,8 +121,8 @@
           </div>
 
           <!-- 登录按钮 -->
-          <button 
-            type="submit" 
+          <button
+            type="submit"
             class="login-button"
             :disabled="loading"
             :class="{ 'loading': loading }"

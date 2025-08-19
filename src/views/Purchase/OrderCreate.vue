@@ -67,28 +67,8 @@
         </div>
       </div>
       
-      <div class="table-container">
-        <EditableTable
-          ref="editableTableRef"
-          v-model:data="tableData"
-          :columns="tableColumns"
-          :show-toolbar="true"
-          :show-info="false"
-          :show-checkbox="false"
-          :show-seq="true"
-          :show-row-actions="true"
-          :show-add-button="true"
-          :show-delete-button="false"
-          :show-save-button="false"
-          :show-clear-button="false"
-          :show-undo-buttons="false"
-          :show-drag-button="false"
-          :enable-drag="false"
-          :enable-undo="false"
-          @save="handleTableSave"
-          @row-add="handleRowAdd"
-          @row-delete="handleRowDelete"
-        />
+      <div class="content-placeholder">
+        <p>表格已移除</p>
       </div>
     </div>
   </div>
@@ -96,10 +76,8 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import EditableTable from '../../components/Table/EditableTable.vue'
 
 // 响应式数据
-const editableTableRef = ref()
 const orderForm = ref({
   supplierName: '',
   projectName: '',
@@ -107,71 +85,7 @@ const orderForm = ref({
   orderNo: ''
 })
 
-const tableData = ref([
-  {
-    id: 1,
-    productName: '',
-    specification: '',
-    unit: '',
-    quantity: 0,
-    unitPrice: 0,
-    totalPrice: 0,
-    deliveryDate: '',
-    remarks: ''
-  }
-])
-
-// 表格列配置
-const tableColumns = [
-  { 
-    field: 'productName', 
-    title: '产品名称', 
-    width: 150, 
-    editRender: { name: 'input' } 
-  },
-  { 
-    field: 'specification', 
-    title: '规格型号', 
-    width: 120, 
-    editRender: { name: 'input' } 
-  },
-  { 
-    field: 'unit', 
-    title: '单位', 
-    width: 80, 
-    editRender: { name: 'input' } 
-  },
-  { 
-    field: 'quantity', 
-    title: '数量', 
-    width: 100, 
-    editRender: { name: 'input', props: { type: 'number' } } 
-  },
-  { 
-    field: 'unitPrice', 
-    title: '单价', 
-    width: 100, 
-    editRender: { name: 'input', props: { type: 'number', step: '0.01' } } 
-  },
-  { 
-    field: 'totalPrice', 
-    title: '总价', 
-    width: 100, 
-    editRender: { name: 'input', props: { type: 'number', step: '0.01' } } 
-  },
-  { 
-    field: 'deliveryDate', 
-    title: '交货日期', 
-    width: 120, 
-    editRender: { name: 'input', props: { type: 'date' } } 
-  },
-  { 
-    field: 'remarks', 
-    title: '备注', 
-    width: 150, 
-    editRender: { name: 'input' } 
-  }
-]
+// 表格相关数据已移除
 
 // 方法
 const generateOrderNo = () => {
@@ -199,20 +113,9 @@ const saveOrder = () => {
     return
   }
   
-  // 验证表格数据
-  const hasValidData = tableData.value.some(row => 
-    row.productName && row.quantity > 0 && row.unitPrice > 0
-  )
-  
-  if (!hasValidData) {
-    alert('请至少填写一行有效的产品信息')
-    return
-  }
-  
   // 这里可以调用API保存数据
   console.log('保存订单:', {
-    form: orderForm.value,
-    details: tableData.value
+    form: orderForm.value
   })
   
   alert('订单保存成功！')
@@ -228,32 +131,15 @@ const cancelOrder = () => {
       orderNo: generateOrderNo()
     }
     
-    // 重置表格
-    tableData.value = [{
-      id: 1,
-      productName: '',
-      specification: '',
-      unit: '',
-      quantity: 0,
-      unitPrice: 0,
-      totalPrice: 0,
-      deliveryDate: '',
-      remarks: ''
-    }]
+    // 表格数据已移除
   }
 }
 
-const handleTableSave = (data) => {
-  console.log('表格保存:', data)
-}
+// 表格相关方法已移除
 
-const handleRowAdd = (row) => {
-  console.log('添加行:', row)
-}
+// 表格键盘事件处理已移除
 
-const handleRowDelete = (rows) => {
-  console.log('删除行:', rows)
-}
+// 格式化方法已移除
 
 // 生命周期
 onMounted(() => {
@@ -322,41 +208,15 @@ onMounted(() => {
   color: #6c757d;
 }
 
-/* 表格区域 */
-.table-section {
+/* 内容区域 */
+.content-placeholder {
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.section-header {
-  background-color: white;
-  padding: 20px;
-  border-bottom: 1px solid #e9ecef;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-shrink: 0;
-}
-
-.section-header h3 {
-  margin: 0;
-  color: #2c3e50;
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.table-actions {
-  display: flex;
-  gap: 12px;
-}
-
-.table-container {
-  flex: 1;
+  justify-content: center;
   background-color: white;
-  overflow: hidden;
-  padding: 0 20px 20px 20px;
+  color: #6c757d;
+  font-size: 16px;
 }
 
 /* 按钮样式 */
@@ -424,13 +284,6 @@ onMounted(() => {
     gap: 15px;
   }
   
-  .table-actions {
-    width: 100%;
-    justify-content: flex-end;
-  }
-  
-  .table-container {
-    padding: 0 15px 15px 15px;
-  }
 }
+/* 表格相关样式已移除 */
 </style>

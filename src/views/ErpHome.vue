@@ -203,6 +203,8 @@ const router = useRouter()
 // 异步加载组件
 const OrderList = defineAsyncComponent(() => import('./Purchase/OrderList.vue'))
 const OrderCreate = defineAsyncComponent(() => import('./Purchase/OrderCreate.vue'))
+const SalesOrderTab = defineAsyncComponent(() => import('./Sales/OrderList.vue'))
+const SalesOrderCreate = defineAsyncComponent(() => import('./Sales/OrderCreate.vue'))
 
 // 响应式数据
 const isCollapsed = ref(false)
@@ -311,6 +313,10 @@ const getTabComponent = (tabId) => {
       return OrderList
     case 'OrderCreate':
       return OrderCreate
+    case 'SalesOrderTab':
+      return SalesOrderTab
+    case 'SalesOrderCreate':
+      return SalesOrderCreate
     default:
       return null
   }
