@@ -101,35 +101,39 @@
       <!-- 页面内容 -->
       <main class="page-content">
         <div class="content-wrapper">
-          <!-- 根据当前页面显示不同内容 -->
-          <div v-if="currentPage === 'dashboard'" class="dashboard">
+          <!-- 标签页导航 -->
+          <div v-if="openTabs.length > 0" class="tabs-container">
+            <div class="tabs-nav">
+              <div
+                v-for="tab in openTabs"
+                :key="tab.id"
+                class="tab-item"
+                :class="{ active: activeTab === tab.id }"
+                @click="switchTab(tab.id)"
+              >
+                <span class="tab-title">{{ tab.title }}</span>
+                <button class="tab-close" @click.stop="closeTab(tab.id)">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- 标签页内容 -->
+            <div class="tab-content">
+              <component
+                :is="getTabComponent(activeTab)"
+                :key="activeTab"
+                @open-tab="handleOpenTab"
+              />
+            </div>
+          </div>
+
+          <!-- 默认欢迎页面 -->
+          <div v-else class="dashboard">
             <h2>欢迎使用ERP系统</h2>
             <p>请从左侧菜单选择功能模块</p>
-          </div>
-          
-          <div v-else-if="currentPage === 'purchase-order'" class="page-section">
-            <h2>采购订单管理</h2>
-            <p>这里是采购订单的管理界面</p>
-          </div>
-          
-          <div v-else-if="currentPage === 'purchase-receipt'" class="page-section">
-            <h2>采购入库单管理</h2>
-            <p>这里是采购入库单的管理界面</p>
-          </div>
-          
-          <div v-else-if="currentPage === 'sales-order'" class="page-section">
-            <h2>销售订单管理</h2>
-            <p>这里是销售订单的管理界面</p>
-          </div>
-          
-          <div v-else-if="currentPage === 'sales-processing'" class="page-section">
-            <h2>销售加工单管理</h2>
-            <p>这里是销售加工单的管理界面</p>
-          </div>
-          
-          <div v-else-if="currentPage === 'sales-delivery'" class="page-section">
-            <h2>销售发货单管理</h2>
-            <p>这里是销售发货单的管理界面</p>
           </div>
         </div>
       </main>
@@ -138,25 +142,27 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, defineAsyncComponent } from 'vue'
+
+// 异步加载组件
+const OrderList = defineAsyncComponent(() => import('./Purchase/OrderList.vue'))
+const OrderCreate = defineAsyncComponent(() => import('./Purchase/OrderCreate.vue'))
 
 // 响应式数据
 const isCollapsed = ref(false)
 const expandedMenus = ref(['purchase', 'sales']) // 默认展开所有菜单
-const currentPage = ref('dashboard')
+const openTabs = ref([]) // 打开的标签页
+const activeTab = ref('') // 当前激活的标签页
 const activeMenu = ref('')
+const tabIdCounter = ref(0) // 标签页ID计数器
 
 // 计算属性
 const pageTitle = computed(() => {
-  const titles = {
-    'dashboard': '系统首页',
-    'purchase-order': '采购订单',
-    'purchase-receipt': '采购入库单',
-    'sales-order': '销售订单',
-    'sales-processing': '销售加工单',
-    'sales-delivery': '销售发货单'
+  if (openTabs.value.length > 0) {
+    const activeTabData = openTabs.value.find(tab => tab.id === activeTab.value)
+    return activeTabData ? activeTabData.title : 'ERP系统'
   }
-  return titles[currentPage.value] || '系统首页'
+  return 'ERP系统'
 })
 
 // 方法
@@ -171,7 +177,7 @@ const toggleSidebar = () => {
 
 const toggleMenu = (menuName) => {
   if (isCollapsed.value) return
-  
+
   activeMenu.value = menuName
   const index = expandedMenus.value.indexOf(menuName)
   if (index > -1) {
@@ -182,7 +188,79 @@ const toggleMenu = (menuName) => {
 }
 
 const navigateTo = (page) => {
-  currentPage.value = page
+  const tabConfigs = {
+    'purchase-order': { title: '采购订单', component: 'OrderList' },
+    'purchase-receipt': { title: '采购入库单', component: 'PurchaseReceiptTab' },
+    'sales-order': { title: '销售订单', component: 'SalesOrderTab' },
+    'sales-processing': { title: '销售加工单', component: 'SalesProcessingTab' },
+    'sales-delivery': { title: '销售发货单', component: 'SalesDeliveryTab' }
+  }
+
+  const config = tabConfigs[page]
+  if (config) {
+    openTab(config.title, config.component, page)
+  }
+}
+
+const openTab = (title, component, pageKey) => {
+  // 检查是否已经打开了相同的标签页
+  const existingTab = openTabs.value.find(tab => tab.pageKey === pageKey)
+  if (existingTab) {
+    activeTab.value = existingTab.id
+    return
+  }
+
+  // 创建新标签页
+  const newTab = {
+    id: `tab-${++tabIdCounter.value}`,
+    title,
+    component,
+    pageKey
+  }
+
+  openTabs.value.push(newTab)
+  activeTab.value = newTab.id
+}
+
+const closeTab = (tabId) => {
+  const index = openTabs.value.findIndex(tab => tab.id === tabId)
+  if (index > -1) {
+    openTabs.value.splice(index, 1)
+
+    // 如果关闭的是当前激活的标签页，切换到其他标签页
+    if (activeTab.value === tabId) {
+      if (openTabs.value.length > 0) {
+        // 优先选择右边的标签页，如果没有则选择左边的
+        const newActiveIndex = index < openTabs.value.length ? index : index - 1
+        activeTab.value = openTabs.value[newActiveIndex].id
+      } else {
+        activeTab.value = ''
+      }
+    }
+  }
+}
+
+const switchTab = (tabId) => {
+  activeTab.value = tabId
+}
+
+const getTabComponent = (tabId) => {
+  const tab = openTabs.value.find(t => t.id === tabId)
+  if (!tab) return null
+
+  switch (tab.component) {
+    case 'OrderList':
+      return OrderList
+    case 'OrderCreate':
+      return OrderCreate
+    default:
+      return null
+  }
+}
+
+// 处理子组件发送的打开标签页事件
+const handleOpenTab = (tabConfig) => {
+  openTab(tabConfig.title, tabConfig.component, tabConfig.pageKey)
 }
 </script>
 
@@ -191,21 +269,25 @@ const navigateTo = (page) => {
   display: flex;
   height: 100vh;
   background-color: #f5f5f5;
+  overflow: hidden; /* 防止整体页面滚动 */
 }
 
 /* 侧边栏样式 */
 .sidebar {
   width: 260px;
+  min-width: 260px; /* 防止被挤压 */
   background-color: #2c3e50;
   color: white;
-  transition: width 0.3s ease;
+  transition: width 0.3s ease, min-width 0.3s ease;
   display: flex;
   flex-direction: column;
   box-shadow: 2px 0 8px rgba(0, 0, 0, 0.1);
+  flex-shrink: 0; /* 防止收缩 */
 }
 
 .sidebar.collapsed {
   width: 70px;
+  min-width: 70px;
 }
 
 .sidebar-header {
@@ -341,6 +423,8 @@ const navigateTo = (page) => {
   display: flex;
   flex-direction: column;
   transition: margin-left 0.3s ease;
+  min-width: 0; /* 允许内容收缩 */
+  overflow: hidden; /* 防止内容溢出 */
 }
 
 .main-content.expanded {
@@ -393,13 +477,91 @@ const navigateTo = (page) => {
 /* 页面内容样式 */
 .page-content {
   flex: 1;
-  padding: 30px;
-  overflow-y: auto;
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .content-wrapper {
-  max-width: 1200px;
-  margin: 0 auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 标签页样式 */
+.tabs-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.tabs-nav {
+  display: flex;
+  background-color: #f8f9fa;
+  border-bottom: 1px solid #dee2e6;
+  padding: 0 20px;
+  overflow-x: auto;
+}
+
+.tab-item {
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  background-color: #e9ecef;
+  border: 1px solid #dee2e6;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  margin-right: 4px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  min-width: 120px;
+  margin-top: 8px;
+}
+
+.tab-item:hover {
+  background-color: #f8f9fa;
+}
+
+.tab-item.active {
+  background-color: white;
+  border-bottom: 1px solid white;
+  margin-bottom: -1px;
+  box-shadow: 0 -2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.tab-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: #495057;
+  margin-right: 8px;
+}
+
+.tab-close {
+  background: none;
+  border: none;
+  color: #6c757d;
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.tab-close:hover {
+  background-color: #e9ecef;
+  color: #dc3545;
+}
+
+.tab-content {
+  flex: 1;
+  background-color: white;
+  overflow: hidden;
 }
 
 .dashboard {
@@ -408,6 +570,7 @@ const navigateTo = (page) => {
   background-color: white;
   border-radius: 12px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  margin: 30px;
 }
 
 .dashboard h2 {
@@ -419,27 +582,6 @@ const navigateTo = (page) => {
 .dashboard p {
   color: #6c757d;
   font-size: 16px;
-}
-
-.page-section {
-  background-color: white;
-  padding: 30px;
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-}
-
-.page-section h2 {
-  color: #2c3e50;
-  margin-bottom: 20px;
-  font-size: 24px;
-  border-bottom: 2px solid #3498db;
-  padding-bottom: 10px;
-}
-
-.page-section p {
-  color: #6c757d;
-  font-size: 16px;
-  line-height: 1.6;
 }
 
 /* 响应式设计 */

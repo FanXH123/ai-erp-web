@@ -133,7 +133,7 @@
 
 <script setup>
 import { ref } from 'vue'
-import EditableTable from './components/EditableTable.vue'
+import EditableTable from './components/Table/EditableTable.vue'
 
 // 标签页配置
 const activeTab = ref('original')
