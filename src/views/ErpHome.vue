@@ -86,13 +86,65 @@
           <h1>{{ pageTitle }}</h1>
         </div>
         <div class="header-right">
-          <div class="user-info">
-            <span>欢迎，管理员</span>
-            <div class="avatar">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                <path d="M20 21V19C20 17.9 19.1 17 18 17H6C4.9 17 4 17.9 4 19V21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                <circle cx="12" cy="7" r="4" stroke="currentColor" stroke-width="2"/>
-              </svg>
+          <div class="user-dropdown" @click="toggleUserDropdown" v-click-outside="closeUserDropdown">
+            <div class="user-info">
+              <span>欢迎，{{ currentUser.name || '管理员' }}</span>
+              <div class="avatar">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                  <path d="M20 21V19C20 17.9 19.1 17 18 17H6C4.9 17 4 17.9 4 19V21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <circle cx="12" cy="7" r="4" stroke="currentColor" stroke-width="2"/>
+                </svg>
+              </div>
+              <div class="dropdown-arrow">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <path d="M6 9L12 15L18 9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+            </div>
+
+            <!-- 用户下拉菜单 -->
+            <div class="user-dropdown-menu" :class="{ show: showUserDropdown }">
+              <div class="dropdown-header">
+                <div class="user-avatar">
+                  <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+                    <path d="M20 21V19C20 17.9 19.1 17 18 17H6C4.9 17 4 17.9 4 19V21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="12" cy="7" r="4" stroke="currentColor" stroke-width="2"/>
+                  </svg>
+                </div>
+                <div class="user-details">
+                  <div class="user-name">{{ currentUser.name || '管理员' }}</div>
+                  <div class="user-tenant">{{ currentUser.tenant || '默认租户' }}</div>
+                </div>
+              </div>
+
+              <div class="dropdown-divider"></div>
+
+              <div class="dropdown-item" @click="handleProfile">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <path d="M20 21V19C20 17.9 19.1 17 18 17H6C4.9 17 4 17.9 4 19V21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <circle cx="12" cy="7" r="4" stroke="currentColor" stroke-width="2"/>
+                </svg>
+                个人资料
+              </div>
+
+              <div class="dropdown-item" @click="handleSettings">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/>
+                  <path d="M19.4 15C19.2 15.3 19.1 15.6 19.1 16C19.1 16.4 19.2 16.7 19.4 17L20.5 17.9C20.6 18 20.6 18.2 20.5 18.3L19.5 20.1C19.4 20.2 19.2 20.3 19 20.2L17.6 19.7C17.2 20 16.8 20.2 16.4 20.4L16.1 21.9C16.1 22.1 15.9 22.2 15.7 22.2H13.7C13.5 22.2 13.3 22.1 13.3 21.9L13 20.4C12.6 20.2 12.2 20 11.8 19.7L10.4 20.2C10.2 20.3 10 20.2 9.9 20.1L8.9 18.3C8.8 18.2 8.8 18 8.9 17.9L10 17C9.8 16.7 9.7 16.4 9.7 16C9.7 15.6 9.8 15.3 10 15L8.9 14.1C8.8 14 8.8 13.8 8.9 13.7L9.9 11.9C10 11.8 10.2 11.7 10.4 11.8L11.8 12.3C12.2 12 12.6 11.8 13 11.6L13.3 10.1C13.3 9.9 13.5 9.8 13.7 9.8H15.7C15.9 9.8 16.1 9.9 16.1 10.1L16.4 11.6C16.8 11.8 17.2 12 17.6 12.3L19 11.8C19.2 11.7 19.4 11.8 19.5 11.9L20.5 13.7C20.6 13.8 20.6 14 20.5 14.1L19.4 15Z" stroke="currentColor" stroke-width="2"/>
+                </svg>
+                系统设置
+              </div>
+
+              <div class="dropdown-divider"></div>
+
+              <div class="dropdown-item logout" @click="handleLogout">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <path d="M9 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V5C3 4.46957 3.21071 3.96086 3.58579 3.58579C3.96086 3.21071 4.46957 3 5 3H9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <polyline points="16,17 21,12 16,7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <line x1="21" y1="12" x2="9" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                退出登录
+              </div>
             </div>
           </div>
         </div>
@@ -142,7 +194,11 @@
 </template>
 
 <script setup>
-import { ref, computed, defineAsyncComponent } from 'vue'
+import { ref, computed, defineAsyncComponent, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+
+// 路由
+const router = useRouter()
 
 // 异步加载组件
 const OrderList = defineAsyncComponent(() => import('./Purchase/OrderList.vue'))
@@ -155,6 +211,8 @@ const openTabs = ref([]) // 打开的标签页
 const activeTab = ref('') // 当前激活的标签页
 const activeMenu = ref('')
 const tabIdCounter = ref(0) // 标签页ID计数器
+const showUserDropdown = ref(false) // 用户下拉菜单显示状态
+const currentUser = ref({}) // 当前用户信息
 
 // 计算属性
 const pageTitle = computed(() => {
@@ -261,6 +319,72 @@ const getTabComponent = (tabId) => {
 // 处理子组件发送的打开标签页事件
 const handleOpenTab = (tabConfig) => {
   openTab(tabConfig.title, tabConfig.component, tabConfig.pageKey)
+}
+
+// 用户相关方法
+const toggleUserDropdown = () => {
+  showUserDropdown.value = !showUserDropdown.value
+}
+
+const closeUserDropdown = () => {
+  showUserDropdown.value = false
+}
+
+const handleProfile = () => {
+  closeUserDropdown()
+  // TODO: 打开个人资料页面
+  console.log('打开个人资料')
+}
+
+const handleSettings = () => {
+  closeUserDropdown()
+  // TODO: 打开系统设置页面
+  console.log('打开系统设置')
+}
+
+const handleLogout = () => {
+  closeUserDropdown()
+
+  if (confirm('确定要退出登录吗？')) {
+    // 清除本地存储的用户信息
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+
+    // 跳转到登录页
+    router.push('/login')
+  }
+}
+
+// 加载用户信息
+const loadUserInfo = () => {
+  try {
+    const userStr = localStorage.getItem('user')
+    if (userStr) {
+      currentUser.value = JSON.parse(userStr)
+    }
+  } catch (error) {
+    console.error('Failed to load user info:', error)
+  }
+}
+
+// 生命周期
+onMounted(() => {
+  loadUserInfo()
+})
+
+// 点击外部关闭下拉菜单的指令
+const vClickOutside = {
+  mounted(el, binding) {
+    el.clickOutsideEvent = function(event) {
+      if (!(el === event.target || el.contains(event.target))) {
+        binding.value()
+      }
+    }
+    document.addEventListener('click', el.clickOutsideEvent)
+  },
+  unmounted(el) {
+    document.removeEventListener('click', el.clickOutsideEvent)
+  }
 }
 </script>
 
@@ -455,12 +579,25 @@ const handleOpenTab = (tabConfig) => {
   align-items: center;
 }
 
+/* 用户下拉菜单 */
+.user-dropdown {
+  position: relative;
+  cursor: pointer;
+}
+
 .user-info {
   display: flex;
   align-items: center;
   gap: 12px;
   color: #6c757d;
   font-size: 14px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  transition: background-color 0.2s ease;
+}
+
+.user-info:hover {
+  background-color: #f8f9fa;
 }
 
 .avatar {
@@ -472,6 +609,105 @@ const handleOpenTab = (tabConfig) => {
   align-items: center;
   justify-content: center;
   color: #6c757d;
+}
+
+.dropdown-arrow {
+  transition: transform 0.2s ease;
+}
+
+.user-dropdown.show .dropdown-arrow {
+  transform: rotate(180deg);
+}
+
+/* 用户下拉菜单内容 */
+.user-dropdown-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: 280px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+  border: 1px solid #e9ecef;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-10px);
+  transition: all 0.3s ease;
+  z-index: 1000;
+  margin-top: 8px;
+}
+
+.user-dropdown-menu.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.dropdown-header {
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border-radius: 12px 12px 0 0;
+}
+
+.user-avatar {
+  width: 48px;
+  height: 48px;
+  background-color: rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+}
+
+.user-details {
+  flex: 1;
+}
+
+.user-name {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.user-tenant {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.dropdown-divider {
+  height: 1px;
+  background-color: #e9ecef;
+  margin: 8px 0;
+}
+
+.dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  color: #495057;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.dropdown-item:hover {
+  background-color: #f8f9fa;
+  color: #007bff;
+}
+
+.dropdown-item.logout {
+  color: #dc3545;
+}
+
+.dropdown-item.logout:hover {
+  background-color: #f8d7da;
+  color: #721c24;
 }
 
 /* 页面内容样式 */
