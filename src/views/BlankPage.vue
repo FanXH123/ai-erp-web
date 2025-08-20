@@ -76,6 +76,7 @@
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 
 const tableRef = ref()
+const isDragging = ref(false)
 const tableData = ref([
   { id: 10001, name: '张三', sex: '男', age: 28, role: '开发工程师', address: '北京市朝阳区' },
   { id: 10002, name: '李四', sex: '女', age: 22, role: '设计师', address: '上海市浦东区' },
@@ -97,25 +98,51 @@ const generateNewId = () => {
   return maxId + 1
 }
 
-// 撤销栈（Ctrl+Z）
+// 撤销/重做栈（Ctrl+Z / Ctrl+Y）
 const undoStack = ref([])
+const redoStack = ref([])
 const UNDO_MAX = 50
 const pushHistory = (reason = '') => {
   // 深拷贝数据快照
   const snapshot = JSON.parse(JSON.stringify(tableData.value))
   undoStack.value.push(snapshot)
   if (undoStack.value.length > UNDO_MAX) undoStack.value.shift()
+  // 新操作会清空重做栈
+  redoStack.value = []
 }
 const undoLast = () => {
   if (undoStack.value.length === 0) {
     console.warn('没有可撤销的操作')
     return
   }
+  // 当前状态入重做栈
+  const currentSnapshot = JSON.parse(JSON.stringify(tableData.value))
+  redoStack.value.push(currentSnapshot)
+  if (redoStack.value.length > UNDO_MAX) redoStack.value.shift()
+
+  // 撤销到上一状态
   const snapshot = undoStack.value.pop()
   tableData.value = snapshot
   // 清空选择，避免引用已不存在的行
   tableRef.value?.clearCheckboxRow()
   console.log('已撤销上一步操作')
+}
+const redoLast = () => {
+  if (redoStack.value.length === 0) {
+    console.warn('没有可重做的操作')
+    return
+  }
+  // 当前状态入撤销栈
+  const currentSnapshot = JSON.parse(JSON.stringify(tableData.value))
+  undoStack.value.push(currentSnapshot)
+  if (undoStack.value.length > UNDO_MAX) undoStack.value.shift()
+
+  // 重做到下一状态
+  const snapshot = redoStack.value.pop()
+  tableData.value = snapshot
+  // 清空选择，避免引用已不存在的行
+  tableRef.value?.clearCheckboxRow()
+  console.log('已重做上一步操作')
 }
 
 // 选中状态管理
@@ -280,13 +307,18 @@ const clearSelection = () => {
   selectedRows.value = []
 }
 
-// 拖拽事件
+// 拖拽事件（纳入撤销/重做）
 const rowDragstartEvent = ({ row }) => {
+  if (!isDragging.value) {
+    pushHistory('drag')
+    isDragging.value = true
+  }
   console.log(`拖拽开始: ${row.name}`)
 }
 
 const rowDragendEvent = ({ newRow, oldRow, dragPos }) => {
-  console.log(`拖拽完成，被拖拽行：${oldRow.name} 目标行：${newRow.name} 目标位置：${dragPos}`)
+  isDragging.value = false
+  console.log(`拖拽完成，被拖拽行：${oldRow?.name ?? ''} 目标行：${newRow?.name ?? ''} 目标位置：${dragPos}`)
 }
 
 // 把单元格编辑纳入撤销（仅在值真正变化时入栈）
@@ -406,7 +438,19 @@ const keydownHandler = (e) => {
   // 撤销：Ctrl/Cmd + Z
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
     e.preventDefault()
-    undoLast()
+    if (e.shiftKey) {
+      // Ctrl+Shift+Z 视为重做
+      redoLast()
+    } else {
+      undoLast()
+    }
+    return
+  }
+
+  // 重做：Ctrl/Cmd + Y
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+    e.preventDefault()
+    redoLast()
     return
   }
 
