@@ -31,7 +31,7 @@
       ref="tableRef"
       border
       height="400"
-      show-overflow
+      show-overflow="title"
       keep-source
       :data="tableData"
       :row-config="rowConfig"
@@ -45,6 +45,8 @@
       @checkbox-all="handleCheckboxAll"
       @row-dragstart="rowDragstartEvent"
       @row-dragend="rowDragendEvent"
+      @edit-actived="onEditActived"
+      @edit-closed="onEditClosed"
     >
       <!-- 操作列插槽 -->
       <template #action="{ row, rowIndex }">
@@ -93,6 +95,27 @@ const generateNewId = () => {
   const base = 10000
   const maxId = ids.length ? Math.max(...ids) : base
   return maxId + 1
+}
+
+// 撤销栈（Ctrl+Z）
+const undoStack = ref([])
+const UNDO_MAX = 50
+const pushHistory = (reason = '') => {
+  // 深拷贝数据快照
+  const snapshot = JSON.parse(JSON.stringify(tableData.value))
+  undoStack.value.push(snapshot)
+  if (undoStack.value.length > UNDO_MAX) undoStack.value.shift()
+}
+const undoLast = () => {
+  if (undoStack.value.length === 0) {
+    console.warn('没有可撤销的操作')
+    return
+  }
+  const snapshot = undoStack.value.pop()
+  tableData.value = snapshot
+  // 清空选择，避免引用已不存在的行
+  tableRef.value?.clearCheckboxRow()
+  console.log('已撤销上一步操作')
 }
 
 // 选中状态管理
@@ -209,6 +232,7 @@ const handleCheckboxAll = ({ checked, records }) => {
 
 // 添加行
 const addRow = () => {
+  pushHistory('addRow')
   const newId = generateNewId()
   const newRow = {
     id: newId,
@@ -222,28 +246,27 @@ const addRow = () => {
   console.log('添加新行:', newRow)
 }
 
-// 删除选中行
+// 删除选中行（无确认，直接删除，可用 Ctrl+Z 撤销）
 const deleteSelected = () => {
   if (!hasSelection.value) {
-    alert('请先选择要删除的行')
+    console.warn('没有选中任何行')
     return
   }
 
-  const selectedNames = selectedRows.value.map(row => row.name).join('、')
-  if (confirm(`确定要删除选中的 ${selectedCount.value} 行吗？\n${selectedNames}`)) {
-    // 获取选中行的ID
-    const selectedIds = selectedRows.value.map(row => row.id)
+  // 入栈快照，支持撤销
+  pushHistory('deleteSelected')
 
-    // 从数据中移除选中的行
-    tableData.value = tableData.value.filter(row => !selectedIds.includes(row.id))
+  // 获取选中行的ID
+  const selectedIds = selectedRows.value.map(row => row.id)
 
-    // 清空选中状态
-    selectedRows.value = []
-    tableRef.value?.clearCheckboxRow()
+  // 从数据中移除选中的行
+  tableData.value = tableData.value.filter(row => !selectedIds.includes(row.id))
 
-    console.log(`已删除 ${selectedCount.value} 行`)
-    alert(`成功删除 ${selectedIds.length} 行数据`)
-  }
+  // 清空选中状态
+  selectedRows.value = []
+  tableRef.value?.clearCheckboxRow()
+
+  console.log(`已删除 ${selectedIds.length} 行`)
 }
 
 // 全选
@@ -266,6 +289,46 @@ const rowDragendEvent = ({ newRow, oldRow, dragPos }) => {
   console.log(`拖拽完成，被拖拽行：${oldRow.name} 目标行：${newRow.name} 目标位置：${dragPos}`)
 }
 
+// 把单元格编辑纳入撤销（仅在值真正变化时入栈）
+let lastEditOrigin = null
+
+// 进入编辑时，仅记录原始值与行定位信息（优先 rowIndex，兼容无唯一 id 的场景）
+const onEditActived = ({ row, column }) => {
+  const field = column?.property
+  if (!field) return
+  if (!lastEditOrigin) {
+    const rowIndex = tableData.value.indexOf(row)
+    lastEditOrigin = { rowIndex, rowId: row.id, field, oldValue: row[field] }
+  }
+}
+
+// 关闭编辑时，如果值有变更，再构造“变更前”的快照并入撤销栈
+const onEditClosed = ({ row, column }) => {
+  const field = column?.property
+  if (!field || !lastEditOrigin) { lastEditOrigin = null; return }
+
+  const { rowIndex, rowId, oldValue } = lastEditOrigin
+  const newValue = row[field]
+
+  if (oldValue !== newValue) {
+    // 基于当前数据克隆一份快照，并把该单元格回填成旧值，得到“变更前”的状态
+    const beforeSnapshot = JSON.parse(JSON.stringify(tableData.value))
+    let idx = rowIndex
+    // 如果 rowIndex 异常（或行顺序被改变），回退到 id 匹配；再不行就放弃
+    if (idx < 0 || idx >= beforeSnapshot.length) {
+      if (rowId != null) idx = beforeSnapshot.findIndex(r => r.id === rowId)
+    }
+    if (idx > -1 && beforeSnapshot[idx]) {
+      beforeSnapshot[idx][field] = oldValue
+      undoStack.value.push(beforeSnapshot)
+      if (undoStack.value.length > UNDO_MAX) undoStack.value.shift()
+      console.log(`单元格编辑变更: ${field}: ${oldValue} -> ${newValue}`)
+    }
+  }
+
+  lastEditOrigin = null
+}
+
 // 编辑单行
 const editRow = (row) => {
   console.log('编辑行:', row)
@@ -274,13 +337,12 @@ const editRow = (row) => {
   tableRef.value?.setActiveRow(row)
 }
 
-// 删除单行
+// 删除单行（无确认，直接删除，可用 Ctrl+Z 撤销）
 const deleteRow = (row, rowIndex) => {
-  if (confirm(`确定要删除 "${row.name}" 这一行吗？`)) {
-    tableData.value.splice(rowIndex, 1)
-    console.log('删除行:', row.name)
-    alert('删除成功')
-  }
+  // 入栈快照，支持撤销
+  pushHistory('deleteRow')
+  tableData.value.splice(rowIndex, 1)
+  console.log('删除行:', row.name)
 }
 
 // ---- 自定义粘贴逻辑 ----
@@ -289,14 +351,16 @@ const handlePaste = (e) => {
   if (!text) return
 
   e.preventDefault()
+  // 在粘贴生效前记录一次快照，支持 Ctrl+Z 回退整次粘贴
+  pushHistory('paste')
 
   const rows = text
     .split(/\r?\n/)
     .filter(r => r.trim() !== '')
     .map(r => r.split('\t'))
 
-  // 获取当前选中单元格
-  const cell = tableRef.value?.getSelectedCell()
+  // 获取当前选中单元格（选中或当前单元格兜底）
+  const cell = tableRef.value?.getSelectedCell?.() || tableRef.value?.getCurrentCell?.()
   if (!cell) {
     // 如果没有选中单元格，就默认追加到最后
     rows.forEach(cols => {
@@ -331,11 +395,57 @@ const handlePaste = (e) => {
   })
 }
 
+const isEditableKey = (e) => {
+  const k = e.key
+  // 字母数字、空格、标点、退格删除等
+  if (k.length === 1) return true
+  return ['Backspace', 'Delete', 'Spacebar', ' '].includes(k)
+}
+
+const keydownHandler = (e) => {
+  // 撤销：Ctrl/Cmd + Z
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+    e.preventDefault()
+    undoLast()
+    return
+  }
+
+  // 方案D：在“已选中但未进入编辑”的情况下，键盘输入前先记录基线
+  // 仅当当前有选中单元格，且按下的是可能导致编辑的按键
+  const sel = tableRef.value?.getSelectedCell?.() || tableRef.value?.getCurrentCell?.()
+  if (sel && isEditableKey(e)) {
+    const { row, column } = sel
+    const field = column?.property
+    if (field) {
+      // 如果当前没有基线，则记录一次；避免重复覆盖
+      if (!lastEditOrigin) {
+        const rowIndex = tableData.value.indexOf(row)
+        lastEditOrigin = { rowIndex, rowId: row.id, field, oldValue: row[field] }
+      }
+    }
+  }
+}
+
+const beforeInputHandler = (e) => {
+  const sel = tableRef.value?.getSelectedCell?.() || tableRef.value?.getCurrentCell?.()
+  if (!sel || lastEditOrigin) return
+  const { row, column } = sel
+  const field = column?.property
+  if (!field) return
+  const rowIndex = tableData.value.indexOf(row)
+  lastEditOrigin = { rowIndex, rowId: row.id, field, oldValue: row[field] }
+}
+
 onMounted(() => {
   document.addEventListener('paste', handlePaste)
+  document.addEventListener('keydown', keydownHandler, true) // 捕获阶段，早于 VXE 处理
+  document.addEventListener('beforeinput', beforeInputHandler, true)
 })
+
 onBeforeUnmount(() => {
   document.removeEventListener('paste', handlePaste)
+  document.removeEventListener('keydown', keydownHandler, true)
+  document.removeEventListener('beforeinput', beforeInputHandler, true)
 })
 </script>
 
