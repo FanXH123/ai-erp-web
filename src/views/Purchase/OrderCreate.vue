@@ -49,33 +49,77 @@
     <div class="table-section">
       <div class="section-header">
         <h3>订单明细</h3>
-        <div class="table-actions">
-          <button class="btn btn-primary" @click="saveOrder">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="margin-right: 6px;">
-              <path d="M19 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V5C3 4.46957 3.21071 3.96086 3.58579 2.58579C3.96086 2.21071 4.46957 2 5 2H16L21 7V19C21 19.5304 20.7893 20.0391 20.4142 20.4142C20.0391 20.7893 19.5304 21 19 21Z" stroke="currentColor" stroke-width="2"/>
-              <path d="M17 21V13H7V21" stroke="currentColor" stroke-width="2"/>
-              <path d="M7 3V8H15" stroke="currentColor" stroke-width="2"/>
-            </svg>
-            保存订单
-          </button>
-          <button class="btn btn-secondary" @click="cancelOrder">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="margin-right: 6px;">
-              <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-            取消
-          </button>
-        </div>
       </div>
       
-      <div class="content-placeholder">
-        <p>表格已移除</p>
+      <!-- 操作工具栏 -->
+      <div class="operation-toolbar">
+        <div class="toolbar-left">
+          <button @click="addRow" class="btn add-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <path d="M12 5V19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <path d="M5 12H19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            添加行
+          </button>
+          <button @click="deleteSelected" :disabled="!hasSelection" class="btn delete-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <path d="M3 6H5H21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <path d="M8 6V4C8 3.44772 8.44772 3 9 3H15C15.5523 3 16 3.44772 16 4V6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <path d="M19 6V20C19 21.1046 18.8954 22 18 22H6C5.10457 22 5 21.1046 5 20V6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            删除选中 ({{ selectedCount }})
+          </button>
+          <button @click="selectAll" class="btn select-btn">全选</button>
+          <button @click="clearSelection" class="btn clear-btn">清空选择</button>
+        </div>
+        <div class="toolbar-right">
+          <span class="selection-info">已选择 {{ selectedCount }} 行</span>
+        </div>
       </div>
+
+      <!-- 表格 -->
+      <vxe-grid
+        ref="tableRef"
+        border
+        height="400"
+        show-overflow="title"
+        keep-source
+        :data="tableData"
+        :row-config="rowConfig"
+        :mouse-config="mouseConfig"
+        :edit-config="editConfig"
+        :keyboard-config="keyboardConfig"
+        :columns="columns"
+        :toolbar="toolbarConfig"
+        :pager="pagerConfig"
+        @checkbox-change="handleCheckboxChange"
+        @checkbox-all="handleCheckboxAll"
+        @row-dragstart="rowDragstartEvent"
+        @row-dragend="rowDragendEvent"
+        @edit-actived="onEditActived"
+        @edit-closed="onEditClosed"
+      >
+        <!-- 操作列插槽 -->
+        <template #action="{ row, rowIndex }">
+          <div class="action-buttons">
+            <button @click="deleteRow(row, rowIndex)" class="action-btn delete-btn" title="删除">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                <path d="M3 6H5H21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <path d="M8 6V4C8 3.44772 8.44772 3 9 3H15C15.5523 3 16 3.44772 16 4V6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <path d="M19 6V20C19 21.1046 18.8954 22 18 22H6C5.10457 22 5 21.1046 5 20V6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <path d="M10 11V17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <path d="M14 11V17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </div>
+        </template>
+      </vxe-grid>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 
 // 响应式数据
 const orderForm = ref({
@@ -85,7 +129,235 @@ const orderForm = ref({
   orderNo: ''
 })
 
-// 表格相关数据已移除
+// 表格相关数据
+const tableRef = ref()
+const isDragging = ref(false)
+const tableData = ref([
+  {
+    id: 10001,
+    stoneName: '大理石',
+    stoneCode: 'DLS001',
+    length: 1200,
+    width: 800,
+    thickness: 20,
+    pieces: 5,
+    unit: '片',
+    quantity: 5,
+    unitPrice: 150.00,
+    amount: 750.00,
+    processing: '切割、磨边',
+    remarks: '优质大理石'
+  },
+  {
+    id: 10002,
+    stoneName: '花岗岩',
+    stoneCode: 'HGY002',
+    length: 1000,
+    width: 600,
+    thickness: 25,
+    pieces: 3,
+    unit: '片',
+    quantity: 3,
+    unitPrice: 200.00,
+    amount: 600.00,
+    processing: '抛光',
+    remarks: '进口花岗岩'
+  }
+])
+
+// 生成新的唯一ID
+const generateNewId = () => {
+  const ids = tableData.value
+    .map(r => r.id)
+    .filter(id => typeof id === 'number')
+  const base = 10000
+  const maxId = ids.length ? Math.max(...ids) : base
+  return maxId + 1
+}
+
+// 撤销/重做栈
+const undoStack = ref([])
+const redoStack = ref([])
+const UNDO_MAX = 50
+const pushHistory = (reason = '') => {
+  const snapshot = JSON.parse(JSON.stringify(tableData.value))
+  undoStack.value.push(snapshot)
+  if (undoStack.value.length > UNDO_MAX) undoStack.value.shift()
+  redoStack.value = []
+}
+
+const undoLast = () => {
+  if (undoStack.value.length === 0) {
+    console.warn('没有可撤销的操作')
+    return
+  }
+  const currentSnapshot = JSON.parse(JSON.stringify(tableData.value))
+  redoStack.value.push(currentSnapshot)
+  if (redoStack.value.length > UNDO_MAX) redoStack.value.shift()
+
+  const snapshot = undoStack.value.pop()
+  tableData.value = snapshot
+  tableRef.value?.clearCheckboxRow()
+  console.log('已撤销上一步操作')
+}
+
+const redoLast = () => {
+  if (redoStack.value.length === 0) {
+    console.warn('没有可重做的操作')
+    return
+  }
+  const currentSnapshot = JSON.parse(JSON.stringify(tableData.value))
+  undoStack.value.push(currentSnapshot)
+  if (undoStack.value.length > UNDO_MAX) undoStack.value.shift()
+
+  const snapshot = redoStack.value.pop()
+  tableData.value = snapshot
+  tableRef.value?.clearCheckboxRow()
+  console.log('已重做上一步操作')
+}
+
+// 选中状态管理
+const selectedRows = ref([])
+const selectedCount = computed(() => selectedRows.value.length)
+const hasSelection = computed(() => selectedCount.value > 0)
+
+// 列配置
+const columns = ref([
+  {
+    type: 'checkbox',
+    width: 60,
+    fixed: 'left'
+  },
+  {
+    type: 'seq',
+    width: 70,
+    title: '序号'
+  },
+  {
+    field: 'stoneName',
+    title: '石材名称',
+    width: 120,
+    editRender: { name: 'input' },
+    dragSort: true
+  },
+  {
+    field: 'stoneCode',
+    title: '石材编号',
+    width: 120,
+    editRender: { name: 'input' }
+  },
+  {
+    field: 'length',
+    title: '长mm',
+    width: 100,
+    editRender: { name: 'input', attrs: { type: 'number' } }
+  },
+  {
+    field: 'width',
+    title: '宽mm',
+    width: 100,
+    editRender: { name: 'input', attrs: { type: 'number' } }
+  },
+  {
+    field: 'thickness',
+    title: '厚/高mm',
+    width: 100,
+    editRender: { name: 'input', attrs: { type: 'number' } }
+  },
+  {
+    field: 'pieces',
+    title: '片/个数',
+    width: 100,
+    editRender: { name: 'input', attrs: { type: 'number' } }
+  },
+  {
+    field: 'unit',
+    title: '单位',
+    width: 80,
+    editRender: { name: 'input' }
+  },
+  {
+    field: 'quantity',
+    title: '数量',
+    width: 100,
+    editRender: { name: 'input', attrs: { type: 'number' } }
+  },
+  {
+    field: 'unitPrice',
+    title: '单价',
+    width: 100,
+    editRender: { name: 'input', attrs: { type: 'number', step: '0.01' } },
+    formatter: ({ cellValue }) => cellValue ? `¥${cellValue.toFixed(2)}` : ''
+  },
+  {
+    field: 'amount',
+    title: '金额',
+    width: 120,
+    formatter: ({ cellValue }) => cellValue ? `¥${cellValue.toFixed(2)}` : ''
+  },
+  {
+    field: 'processing',
+    title: '加工内容',
+    width: 150,
+    editRender: { name: 'input' }
+  },
+  {
+    field: 'remarks',
+    title: '备注',
+    minWidth: 150,
+    editRender: { name: 'input' }
+  },
+  {
+    title: '操作',
+    width: 80,
+    fixed: 'right',
+    slots: { default: 'action' }
+  }
+])
+
+// 工具栏配置
+const toolbarConfig = ref({
+  refresh: true,
+  export: true,
+  custom: true
+})
+
+// 分页配置
+const pagerConfig = ref({
+  pageSize: 10,
+  pageSizes: [10, 20, 50, 100]
+})
+
+// 编辑配置
+const editConfig = ref({
+  trigger: 'dblclick',
+  mode: 'cell',
+  showStatus: false
+})
+
+// 鼠标配置
+const mouseConfig = ref({
+  selected: true
+})
+
+// 键盘配置
+const keyboardConfig = ref({
+  isEdit: true,
+  isArrow: true,
+  isEnter: true,
+  isTab: true,
+  isDel: true,
+  isBack: true,
+  isEsc: true,
+  editMode: 'cell',
+  isLastEnterAppendRow: true
+})
+
+// 行配置
+const rowConfig = reactive({
+  drag: true,
+  keyField: 'id'
+})
 
 // 方法
 const generateOrderNo = () => {
@@ -102,42 +374,113 @@ const getCurrentDate = () => {
   return now.toISOString().split('T')[0]
 }
 
-const saveOrder = () => {
-  // 验证表单
-  if (!orderForm.value.supplierName) {
-    alert('请选择供应商名称')
-    return
-  }
-  if (!orderForm.value.projectName) {
-    alert('请选择项目名称')
-    return
-  }
-  
-  // 这里可以调用API保存数据
-  console.log('保存订单:', {
-    form: orderForm.value
-  })
-  
-  alert('订单保存成功！')
+// 保存和取消方法已移除
+
+// 复选框变化事件
+const handleCheckboxChange = ({ checked, row, records }) => {
+  console.log('复选框变化:', { checked, row: row.stoneName, totalSelected: records.length })
+  selectedRows.value = records
 }
 
-const cancelOrder = () => {
-  if (confirm('确定要取消吗？未保存的数据将丢失。')) {
-    // 重置表单
-    orderForm.value = {
-      supplierName: '',
-      projectName: '',
-      date: getCurrentDate(),
-      orderNo: generateOrderNo()
-    }
-    
-    // 表格数据已移除
+// 全选/取消全选事件
+const handleCheckboxAll = ({ checked, records }) => {
+  console.log('全选状态变化:', { checked, totalSelected: records.length })
+  selectedRows.value = records
+}
+
+// 添加行
+const addRow = () => {
+  pushHistory('addRow')
+  const newId = generateNewId()
+  const newRow = {
+    id: newId,
+    stoneName: '',
+    stoneCode: '',
+    length: 0,
+    width: 0,
+    thickness: 0,
+    pieces: 1,
+    unit: '片',
+    quantity: 1,
+    unitPrice: 0,
+    amount: 0,
+    processing: '',
+    remarks: ''
+  }
+  tableData.value.push(newRow)
+  console.log('添加新行:', newRow)
+}
+
+// 删除选中行
+const deleteSelected = () => {
+  if (!hasSelection.value) {
+    console.warn('没有选中任何行')
+    return
+  }
+
+  pushHistory('deleteSelected')
+  const selectedIds = selectedRows.value.map(row => row.id)
+  tableData.value = tableData.value.filter(row => !selectedIds.includes(row.id))
+  selectedRows.value = []
+  tableRef.value?.clearCheckboxRow()
+  console.log(`已删除 ${selectedIds.length} 行`)
+}
+
+// 删除单行
+const deleteRow = (row, rowIndex) => {
+  pushHistory('deleteRow')
+  tableData.value.splice(rowIndex, 1)
+  // 清除选中状态，避免引用已删除的行
+  selectedRows.value = []
+  tableRef.value?.clearCheckboxRow()
+  console.log('删除行:', row)
+}
+
+// 全选
+const selectAll = () => {
+  tableRef.value?.setAllCheckboxRow(true)
+}
+
+// 清空选择
+const clearSelection = () => {
+  tableRef.value?.clearCheckboxRow()
+}
+
+// 拖拽事件
+const rowDragstartEvent = ({ row }) => {
+  isDragging.value = true
+  console.log('开始拖拽行:', row.stoneName)
+}
+
+const rowDragendEvent = ({ row }) => {
+  isDragging.value = false
+  console.log('结束拖拽行:', row.stoneName)
+  pushHistory('dragRow')
+}
+
+// 编辑事件
+const onEditActived = ({ row, column }) => {
+  console.log('激活编辑:', row.stoneName, column.field)
+}
+
+const onEditClosed = ({ row, column }) => {
+  console.log('结束编辑:', row.stoneName, column.field)
+  // 自动计算金额
+  if (column.field === 'quantity' || column.field === 'unitPrice') {
+    row.amount = (row.quantity || 0) * (row.unitPrice || 0)
   }
 }
 
-// 表格相关方法已移除
-
-// 表格键盘事件处理已移除
+// 键盘快捷键
+const handleKeydown = (event) => {
+  if (event.ctrlKey && event.key === 'z') {
+    event.preventDefault()
+    undoLast()
+  } else if (event.ctrlKey && event.key === 'y') {
+    event.preventDefault()
+    redoLast()
+  }
+}
 
 // 格式化方法已移除
 
@@ -146,6 +489,14 @@ onMounted(() => {
   // 初始化表单数据
   orderForm.value.date = getCurrentDate()
   orderForm.value.orderNo = generateOrderNo()
+
+  // 添加键盘事件监听
+  document.addEventListener('keydown', handleKeydown)
+})
+
+onBeforeUnmount(() => {
+  // 移除键盘事件监听
+  document.removeEventListener('keydown', handleKeydown)
 })
 </script>
 
@@ -285,5 +636,142 @@ onMounted(() => {
   }
   
 }
-/* 表格相关样式已移除 */
+
+/* 表格相关样式 */
+.operation-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  background: white;
+  border-bottom: 1px solid #e9ecef;
+  margin-bottom: 0;
+}
+
+.toolbar-left {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.toolbar-right {
+  display: flex;
+  align-items: center;
+}
+
+.selection-info {
+  font-size: 14px;
+  color: #6c757d;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.add-btn {
+  background-color: #28a745;
+  color: white;
+}
+
+.add-btn:hover:not(:disabled) {
+  background-color: #218838;
+}
+
+.delete-btn {
+  background-color: #dc3545;
+  color: white;
+}
+
+.delete-btn:hover:not(:disabled) {
+  background-color: #c82333;
+}
+
+.select-btn {
+  background-color: #007bff;
+  color: white;
+}
+
+.select-btn:hover {
+  background-color: #0056b3;
+}
+
+.clear-btn {
+  background-color: #6c757d;
+  color: white;
+}
+
+.clear-btn:hover {
+  background-color: #545b62;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+}
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.action-btn.delete-btn {
+  background-color: #dc3545;
+  color: white;
+}
+
+.action-btn.delete-btn:hover {
+  background-color: #c82333;
+  transform: scale(1.1);
+}
+
+/* VXE Grid 样式覆盖 */
+.vxe-grid {
+  border-radius: 0 0 8px 8px;
+  overflow: hidden;
+}
+
+.vxe-grid :deep(.vxe-table) {
+  font-size: 14px;
+}
+
+.vxe-grid :deep(.vxe-header--column) {
+  font-size: 14px;
+  font-weight: 600;
+  background-color: #f8f9fa;
+}
+
+.vxe-grid :deep(.vxe-body--column) {
+  font-size: 14px;
+}
+
+.vxe-grid :deep(.vxe-table--border-line) {
+  border-color: #e9ecef;
+}
+
+/* 悬停效果 */
+.vxe-grid :deep(.vxe-body--row:hover .vxe-body--column) {
+  background-color: #f5f5f5;
+}
 </style>
