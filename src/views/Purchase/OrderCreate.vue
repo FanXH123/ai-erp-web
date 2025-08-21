@@ -287,13 +287,19 @@ const columns = ref([
     title: '单价',
     width: 100,
     editRender: { name: 'input', attrs: { type: 'number', step: '0.01' } },
-    formatter: ({ cellValue }) => cellValue ? `¥${cellValue.toFixed(2)}` : ''
+    formatter: ({ cellValue }) => {
+      const num = Number(cellValue)
+      return !isNaN(num) && num !== 0 ? `¥${num.toFixed(2)}` : ''
+    }
   },
   {
     field: 'amount',
     title: '金额',
     width: 120,
-    formatter: ({ cellValue }) => cellValue ? `¥${cellValue.toFixed(2)}` : ''
+    formatter: ({ cellValue }) => {
+      const num = Number(cellValue)
+      return !isNaN(num) && num !== 0 ? `¥${num.toFixed(2)}` : ''
+    }
   },
   {
     field: 'processing',
@@ -458,27 +464,192 @@ const rowDragendEvent = ({ row }) => {
   pushHistory('dragRow')
 }
 
+// 单元格编辑撤销系统
+let lastEditOrigin = null
+
 // 编辑事件
 const onEditActived = ({ row, column }) => {
   console.log('激活编辑:', row.stoneName, column.field)
+  const field = column?.property
+  if (!field) return
+  if (!lastEditOrigin) {
+    const rowIndex = tableData.value.indexOf(row)
+    lastEditOrigin = { rowIndex, rowId: row.id, field, oldValue: row[field] }
+  }
 }
 
 const onEditClosed = ({ row, column }) => {
   console.log('结束编辑:', row.stoneName, column.field)
+
   // 自动计算金额
   if (column.field === 'quantity' || column.field === 'unitPrice') {
     row.amount = (row.quantity || 0) * (row.unitPrice || 0)
   }
+
+  // 处理撤销系统
+  const field = column?.property
+  if (!field || !lastEditOrigin) {
+    lastEditOrigin = null
+    return
+  }
+
+  const { rowIndex, rowId, oldValue } = lastEditOrigin
+  const newValue = row[field]
+
+  if (oldValue !== newValue) {
+    // 基于当前数据克隆一份快照，并把该单元格回填成旧值，得到"变更前"的状态
+    const beforeSnapshot = JSON.parse(JSON.stringify(tableData.value))
+    let idx = rowIndex
+    if (idx < 0 || idx >= beforeSnapshot.length) {
+      if (rowId != null) idx = beforeSnapshot.findIndex(r => r.id === rowId)
+    }
+    if (idx > -1 && beforeSnapshot[idx]) {
+      beforeSnapshot[idx][field] = oldValue
+      undoStack.value.push(beforeSnapshot)
+      if (undoStack.value.length > UNDO_MAX) undoStack.value.shift()
+      console.log(`单元格编辑变更: ${field}: ${oldValue} -> ${newValue}`)
+    }
+  }
+
+  lastEditOrigin = null
 }
 
-// 键盘快捷键
-const handleKeydown = (event) => {
-  if (event.ctrlKey && event.key === 'z') {
-    event.preventDefault()
-    undoLast()
-  } else if (event.ctrlKey && event.key === 'y') {
-    event.preventDefault()
+// 检查是否为可编辑按键
+const isEditableKey = (e) => {
+  const k = e.key
+  // 字母数字、空格、标点、退格删除等
+  if (k.length === 1) return true
+  return ['Backspace', 'Delete', 'Spacebar', ' '].includes(k)
+}
+
+// beforeInput 处理器
+const beforeInputHandler = (e) => {
+  const sel = tableRef.value?.getSelectedCell?.() || tableRef.value?.getCurrentCell?.()
+  if (!sel || lastEditOrigin) return
+  const { row, column } = sel
+  const field = column?.property
+  if (!field) return
+  const rowIndex = tableData.value.indexOf(row)
+  lastEditOrigin = { rowIndex, rowId: row.id, field, oldValue: row[field] }
+}
+
+// 粘贴处理
+const handlePaste = (e) => {
+  const text = e.clipboardData.getData('text/plain')
+  if (!text) return
+
+  e.preventDefault()
+  // 在粘贴生效前记录一次快照，支持 Ctrl+Z 回退整次粘贴
+  pushHistory('paste')
+
+  const rows = text
+    .split(/\r?\n/)
+    .filter(r => r.trim() !== '')
+    .map(r => r.split('\t'))
+
+  // 获取当前选中单元格
+  const cell = tableRef.value?.getSelectedCell?.() || tableRef.value?.getCurrentCell?.()
+  if (!cell) {
+    // 如果没有选中单元格，就默认追加到最后
+    rows.forEach(cols => {
+      const newId = generateNewId()
+      const quantity = Number(cols[7]) || 1
+      const unitPrice = Number(cols[8]) || 0
+      tableData.value.push({
+        id: newId,
+        stoneName: cols[0] || '',
+        stoneCode: cols[1] || '',
+        length: Number(cols[2]) || 0,
+        width: Number(cols[3]) || 0,
+        thickness: Number(cols[4]) || 0,
+        pieces: Number(cols[5]) || 1,
+        unit: cols[6] || '片',
+        quantity: quantity,
+        unitPrice: unitPrice,
+        amount: quantity * unitPrice,
+        processing: cols[9] || '',
+        remarks: cols[10] || ''
+      })
+    })
+    return
+  }
+
+  // 从选中的单元格开始粘贴
+  const startRowIndex = tableData.value.indexOf(cell.row)
+  const startColIndex = tableRef.value.getTableColumn().fullColumn.indexOf(cell.column)
+
+  rows.forEach((cols, rIndex) => {
+    let targetRowIndex = startRowIndex + rIndex
+    if (!tableData.value[targetRowIndex]) {
+      const newId = generateNewId()
+      tableData.value.push({
+        id: newId,
+        stoneName: '',
+        stoneCode: '',
+        length: 0,
+        width: 0,
+        thickness: 0,
+        pieces: 1,
+        unit: '片',
+        quantity: 1,
+        unitPrice: 0,
+        amount: 0,
+        processing: '',
+        remarks: ''
+      })
+    }
+    const row = tableData.value[targetRowIndex]
+    cols.forEach((val, cIndex) => {
+      const col = tableRef.value.getTableColumn().fullColumn[startColIndex + cIndex]
+      if (col && col.property) {
+        // 数字字段需要类型转换
+        if (['length', 'width', 'thickness', 'pieces', 'quantity', 'unitPrice', 'amount'].includes(col.property)) {
+          const numVal = Number(val)
+          row[col.property] = isNaN(numVal) ? 0 : numVal
+        } else {
+          row[col.property] = val || ''
+        }
+      }
+    })
+    // 粘贴完成后重新计算金额
+    row.amount = (Number(row.quantity) || 0) * (Number(row.unitPrice) || 0)
+  })
+}
+
+// 键盘快捷键处理
+const keydownHandler = (e) => {
+  // 撤销：Ctrl/Cmd + Z
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+    e.preventDefault()
+    if (e.shiftKey) {
+      // Ctrl+Shift+Z 视为重做
+      redoLast()
+    } else {
+      undoLast()
+    }
+    return
+  }
+
+  // 重做：Ctrl/Cmd + Y
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+    e.preventDefault()
     redoLast()
+    return
+  }
+
+  // 在"已选中但未进入编辑"的情况下，键盘输入前先记录基线
+  // 仅当当前有选中单元格，且按下的是可能导致编辑的按键
+  const sel = tableRef.value?.getSelectedCell?.() || tableRef.value?.getCurrentCell?.()
+  if (sel && isEditableKey(e)) {
+    const { row, column } = sel
+    const field = column?.property
+    if (field) {
+      // 如果当前没有基线，则记录一次；避免重复覆盖
+      if (!lastEditOrigin) {
+        const rowIndex = tableData.value.indexOf(row)
+        lastEditOrigin = { rowIndex, rowId: row.id, field, oldValue: row[field] }
+      }
+    }
   }
 }
 
@@ -490,13 +661,17 @@ onMounted(() => {
   orderForm.value.date = getCurrentDate()
   orderForm.value.orderNo = generateOrderNo()
 
-  // 添加键盘事件监听
-  document.addEventListener('keydown', handleKeydown)
+  // 添加事件监听器
+  document.addEventListener('paste', handlePaste)
+  document.addEventListener('keydown', keydownHandler, true) // 捕获阶段，早于 VXE 处理
+  document.addEventListener('beforeinput', beforeInputHandler, true)
 })
 
 onBeforeUnmount(() => {
-  // 移除键盘事件监听
-  document.removeEventListener('keydown', handleKeydown)
+  // 移除事件监听器
+  document.removeEventListener('paste', handlePaste)
+  document.removeEventListener('keydown', keydownHandler, true)
+  document.removeEventListener('beforeinput', beforeInputHandler, true)
 })
 </script>
 
@@ -559,15 +734,22 @@ onBeforeUnmount(() => {
   color: #6c757d;
 }
 
-/* 内容区域 */
-.content-placeholder {
-  flex: 1;
+/* 表格区域 */
+.section-header {
+  background-color: white;
+  padding: 20px;
+  border-bottom: 1px solid #e9ecef;
   display: flex;
   align-items: center;
-  justify-content: center;
-  background-color: white;
-  color: #6c757d;
-  font-size: 16px;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.section-header h3 {
+  margin: 0;
+  color: #2c3e50;
+  font-size: 18px;
+  font-weight: 600;
 }
 
 /* 按钮样式 */
@@ -584,23 +766,7 @@ onBeforeUnmount(() => {
   justify-content: center;
 }
 
-.btn-primary {
-  background-color: #007bff;
-  color: white;
-}
 
-.btn-primary:hover {
-  background-color: #0056b3;
-}
-
-.btn-secondary {
-  background-color: #6c757d;
-  color: white;
-}
-
-.btn-secondary:hover {
-  background-color: #545b62;
-}
 
 /* 响应式设计 */
 @media (max-width: 768px) {
