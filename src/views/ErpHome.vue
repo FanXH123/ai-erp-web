@@ -212,6 +212,7 @@ const expandedMenus = ref(['purchase', 'sales']) // 默认展开所有菜单
 const openTabs = ref([]) // 打开的标签页
 const activeTab = ref('') // 当前激活的标签页
 const activeMenu = ref('')
+const currentPage = ref('') // 当前页面标识
 const tabIdCounter = ref(0) // 标签页ID计数器
 const showUserDropdown = ref(false) // 用户下拉菜单显示状态
 const currentUser = ref({}) // 当前用户信息
@@ -267,6 +268,7 @@ const openTab = (title, component, pageKey) => {
   const existingTab = openTabs.value.find(tab => tab.pageKey === pageKey)
   if (existingTab) {
     activeTab.value = existingTab.id
+    currentPage.value = pageKey
     return
   }
 
@@ -280,6 +282,7 @@ const openTab = (title, component, pageKey) => {
 
   openTabs.value.push(newTab)
   activeTab.value = newTab.id
+  currentPage.value = pageKey
 }
 
 const closeTab = (tabId) => {
@@ -292,9 +295,12 @@ const closeTab = (tabId) => {
       if (openTabs.value.length > 0) {
         // 优先选择右边的标签页，如果没有则选择左边的
         const newActiveIndex = index < openTabs.value.length ? index : index - 1
-        activeTab.value = openTabs.value[newActiveIndex].id
+        const newActiveTab = openTabs.value[newActiveIndex]
+        activeTab.value = newActiveTab.id
+        currentPage.value = newActiveTab.pageKey
       } else {
         activeTab.value = ''
+        currentPage.value = ''
       }
     }
   }
@@ -302,6 +308,10 @@ const closeTab = (tabId) => {
 
 const switchTab = (tabId) => {
   activeTab.value = tabId
+  const tab = openTabs.value.find(t => t.id === tabId)
+  if (tab) {
+    currentPage.value = tab.pageKey
+  }
 }
 
 const getTabComponent = (tabId) => {

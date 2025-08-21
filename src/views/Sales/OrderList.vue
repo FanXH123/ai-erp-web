@@ -116,12 +116,12 @@
         height="100%"
         :checkbox-config="{ checkField: 'checked' }"
         :row-config="{ isHover: true }"
-        :loading="loading"
+        :column-config="{ resizable: true }"
+        :loading="false"
         :scroll-x="{ enabled: true }"
         :scroll-y="{ enabled: true }"
-        show-overflow
+        show-overflow="title"
         auto-resize
-        :resizable="true"
       >
         <!-- 全选框列 -->
         <vxe-column type="checkbox" width="50" fixed="left"></vxe-column>
